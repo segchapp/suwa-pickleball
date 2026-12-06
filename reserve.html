@@ -297,6 +297,20 @@
   }
 
   /* ---- 通信 ---- */
+  /* ---- 終了した練習日は表示しない（スプレッドシートの記録はそのまま残る） ----
+     練習日が過ぎた日、または当日で終了時刻（「9:00〜12:00」の「12:00」）を過ぎた日を隠す */
+  function isOver(s){
+    var now = new Date(Date.now() + 9 * 3600000);   // 日本時間
+    var today = now.toISOString().slice(0, 10);
+    var date = String(s.date).slice(0, 10);
+    if (date < today) return true;
+    if (date > today) return false;
+    var m = String(s.time || '').match(/[〜～~\-－]\s*(\d{1,2})[:：](\d{2})/);
+    if (!m) return false;
+    return now.getUTCHours() * 60 + now.getUTCMinutes() >= Number(m[1]) * 60 + Number(m[2]);
+  }
+  function upcoming(list){ return (list || []).filter(function(s){ return !isOver(s); }); }
+
   function load(){
     if (GAS_URL.indexOf('https://') !== 0) {
       elState.textContent = '(管理者向け) reserve.html の GAS_URL が未設定です。';
@@ -306,7 +320,7 @@
       .then(function(r){ return r.json(); })
       .then(function(j){
         if (!j.ok) throw new Error(j.message);
-        sessions = j.sessions || [];
+        sessions = upcoming(j.sessions);
         render();
       })
       .catch(function(){
@@ -338,7 +352,7 @@
       .then(function(r){ return r.json(); })
       .then(function(j){
         busy = false;
-        if (j.sessions) sessions = j.sessions;
+        if (j.sessions) sessions = upcoming(j.sessions);
         say(j.message || (j.ok ? '完了しました。' : 'エラーが発生しました。'), !!j.ok);
         if (j.sessions) render(); else { setBusy(false); load(); }
       })

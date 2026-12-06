@@ -672,7 +672,12 @@
     const msg=(text)=>{list.textContent='';list.appendChild(el('li','sched-msg',text));};
     fetch(GAS_URL,{cache:'no-store'}).then(r=>r.json()).then(j=>{
       if(!j.ok)throw new Error(j.message);
-      const ss=j.sessions||[];
+      // 終了した練習日（過去の日、または当日の終了時刻を過ぎた日）は表示しない。スプレッドシートの記録は残す
+      const now=new Date(Date.now()+9*3600000), today=now.toISOString().slice(0,10);
+      const isOver=s=>{const d=String(s.date).slice(0,10);if(d<today)return true;if(d>today)return false;
+        const t=String(s.time||'').match(/[〜～~\-－]\s*(\d{1,2})[:：](\d{2})/);
+        return !!t&&now.getUTCHours()*60+now.getUTCMinutes()>=(+t[1])*60+(+t[2]);};
+      const ss=(j.sessions||[]).filter(s=>!isOver(s));
       if(!ss.length){msg('現在、予定されている練習日はありません。決まり次第お知らせします。');return;}
       list.textContent='';
       ss.forEach(s=>{
